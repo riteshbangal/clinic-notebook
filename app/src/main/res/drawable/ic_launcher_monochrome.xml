@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Single-colour themed icon (Android 13+): notebook silhouette with the cross cut out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M36,32h32a4,4 0,0 1,4 4v36a4,4 0,0 1,-4 4h-32a2,2 0,0 1,-2 -2v-40a2,2 0,0 1,2 -2z M53,45h6v6h6v6h-6v6h-6v-6h-6v-6h6z" />
+</vector>

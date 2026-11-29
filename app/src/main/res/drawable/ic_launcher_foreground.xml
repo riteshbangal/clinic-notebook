@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notebook with a medical cross, drawn inside the 66dp adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Cover -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,32h28a4,4 0,0 1,4 4v36a4,4 0,0 1,-4 4h-28z" />
+    <!-- Spine -->
+    <path
+        android:fillColor="#B2EBEE"
+        android:pathData="M36,32h6v44h-6a2,2 0,0 1,-2 -2v-40a2,2 0,0 1,2 -2z" />
+    <!-- Cross -->
+    <path
+        android:fillColor="#00696E"
+        android:pathData="M53,45h6v6h6v6h-6v6h-6v-6h-6v-6h6z" />
+</vector>
