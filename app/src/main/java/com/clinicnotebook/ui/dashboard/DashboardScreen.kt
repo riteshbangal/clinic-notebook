@@ -19,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.clinicnotebook.ui.AppViewModelProvider
+import com.clinicnotebook.ui.assistant.AssistantIcons
 import com.clinicnotebook.ui.components.ConsultationSummaryCard
 import com.clinicnotebook.ui.components.EmptyState
 import com.clinicnotebook.ui.components.LoadingBox
@@ -53,6 +55,7 @@ fun DashboardScreen(
     onOpenConsultation: (Long) -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenAssistant: () -> Unit,
     viewModel: DashboardViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,6 +94,7 @@ fun DashboardScreen(
                 onOpenConsultation = onOpenConsultation,
                 onOpenHistory = onOpenHistory,
                 onOpenSearch = onOpenSearch,
+                onOpenAssistant = onOpenAssistant,
             )
         }
     }
@@ -106,6 +110,7 @@ private fun DashboardContent(
     onOpenConsultation: (Long) -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenAssistant: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.padding(padding).fillMaxSize(),
@@ -127,6 +132,13 @@ private fun DashboardContent(
                 StatCard("Patients", state.patientCount, Modifier.weight(1f))
                 StatCard("Consultations", state.consultationCount, Modifier.weight(1f))
                 StatCard("This month", state.consultationsThisMonth, Modifier.weight(1f))
+            }
+        }
+        item {
+            FilledTonalButton(onClick = onOpenAssistant, modifier = Modifier.fillMaxWidth()) {
+                Icon(AssistantIcons.Sparkle, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Assistant: type or speak")
             }
         }
         item {

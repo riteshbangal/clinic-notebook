@@ -1,10 +1,11 @@
 # Clinic Notebook
 
 An offline-first Android app for one homeopathy practitioner to keep patient records,
-date-wise consultations and prescriptions, and to search them later. Phase 1 (MVP).
+date-wise consultations and prescriptions, and to search them later. Version 0.2 adds an
+on-device AI assistant you can type or speak to.
 
-- Works fully offline. No server, no account, no subscriptions. The app requests **no
-  permissions at all**, not even internet access.
+- Works offline. No server, no account, no subscriptions. Internet is used once, to download
+  the AI model; the microphone is used only when you tap it. Records never leave the phone.
 - Runs on Android 10 (API 29) and newer, including budget Samsung and Motorola phones.
 - Kotlin, Jetpack Compose (Material 3), MVVM, Room/SQLite, Coroutines and Flow.
 
@@ -13,8 +14,9 @@ date-wise consultations and prescriptions, and to search them later. Phase 1 (MV
 
 ## ⚠️ Build status: read first
 
-This project was written in an environment with **no Android SDK and no access to Google Maven
-or Maven Central**, so the Android build has **not been compiled or run yet**.
+Version 0.1 (the record-keeping app) builds and runs: it was tested by installing the debug
+APK. Version 0.2 (the AI assistant) was written in an environment with **no Android SDK and no
+access to Google Maven**, so **it has not been compiled or run yet**.
 
 | Checked | How | Result |
 |---|---|---|
@@ -22,10 +24,14 @@ or Maven Central**, so the Android build has **not been compiled or run yet**.
 | Generated SQL (search, history, date range, patient list, wildcard escaping, cascade delete) | Run against SQLite with the same schema as the Room entities | ✅ correct results |
 | Entities, DAOs, repositories, seeder, all ViewModels, routes (30 files) | Type-checked against hand-written stubs of the Room/Lifecycle/Compose-runtime APIs; 23 scenario checks with in-memory fake DAOs (save/edit/validate, medicine rows, draft restore after process death, seeding) | ✅ compile, all pass |
 | XML resources | Parsed | ✅ well-formed |
-| Room/KSP code generation, Compose screens, Gradle build, APK | — | ❌ **not verified** |
+| AI assistant logic: JSON parsing, action handling, patient matching, draft cards, record answers, WAV encoding | 30 more JUnit tests (57 in total), using a scripted fake model | ✅ all pass |
+| AI engine code (model loading, GPU→CPU fallback, constrained JSON, audio input) | Type-checked against Google's real LiteRT-LM 0.16.1 Kotlin source | ✅ compiles |
+| AI drafts opening in the patient/consultation forms | 11 scenario checks, including restore after the app is killed | ✅ all pass |
+| Compose screens (incl. the new Assistant screen), Gradle build of v0.2 | — | ❌ **not verified** |
+| The model actually running on a phone: speed, answer quality, voice transcription | — | ❌ **not tested** (needs a real phone) |
 | Instrumented tests (Room, migration, UI navigation) | — | ❌ **not run** |
 
-The first build in Android Studio may surface compile errors that need small fixes. The
+The first build of v0.2 may surface compile errors that need small fixes. The
 included GitHub Actions workflow (`.github/workflows/android.yml`) builds the APK and runs all
 tests on an Android 10 emulator, so pushing the project to a GitHub repository also checks it.
 
@@ -39,9 +45,50 @@ tests on an Android 10 emulator, so pushing the project to a GitHub repository a
 | Search | Every word must match somewhere: patient name or ID, symptoms, observations, diagnosis, medicines, potency, tests, advice, follow-up, notes. Combine with a date range, or use a date range alone. |
 | Safety nets | Unsaved forms survive the app being closed in the background. Leaving a form with changes asks first. Deleting asks first and says exactly what will be removed. |
 | Sample data | On an empty notebook, **Load fictional sample data** adds 6 invented patients with 14 consultations. |
+| AI assistant (v0.2) | Type or speak, in English, Bengali or a mix: register patients, record consultations, ask about past records. See below. |
 
-Screens: Dashboard · Patients · New consultation · Consultation history · Search (plus patient
-and consultation detail screens).
+Screens: Dashboard · Patients · Assistant · New consultation · Consultation history · Search
+(plus patient and consultation detail screens).
+
+## AI assistant (v0.2)
+
+Open the **Assistant** tab (or **Assistant: type or speak** on the dashboard).
+
+| You say | What happens |
+|---|---|
+| "New patient Rina Das, 34, female, asthma since childhood" | A **New patient** card with the details. Tap **Save**, or **Edit in form** to adjust first. |
+| "Asha Verma came today with headache for 3 days. Gave Belladonna 30C, 4 pills three times a day for 5 days." | The app finds Asha Verma and shows a **New consultation** card. Several Ashas: it asks which one. Unknown name: it offers to create the patient. No name: it asks. |
+| "What did I prescribe Rahul last time?" / "আশা ভার্মাকে শেষবার কী ওষুধ দিয়েছিলাম?" | The app searches the records, the AI answers from them, and the matching consultations are listed as tappable sources. |
+
+**How it works**
+- **Model:** Google's **Gemma 4 E2B** (open, Apache 2.0) runs on the phone with Google's
+  **LiteRT-LM** runtime. The app's own code finds patients, checks required fields and saves
+  records; the AI only turns your words into structured fields or writes the answer.
+- **Nothing is saved until you tap Save.** Cards show exactly what will be stored.
+- **Voice:** tap the mic, speak (up to 30 seconds), tap stop. Gemma turns the speech into text
+  in the input box, so you can correct it before sending. Audio is not stored.
+- **Language:** record fields are written in English so search keeps working; medicine names
+  and potencies are kept as spoken. Replies come in the language you used.
+
+**First-time setup on the phone**
+1. Open the Assistant tab. It shows the phone's RAM and offers **Download on Wi-Fi**. The model
+   is **2.6 GB**, downloaded once; it continues in the background and appears in notifications.
+2. When it finishes, the model starts (up to a minute the first time). Then the chat appears.
+3. No internet on the phone? Download `gemma-4-E2B-it.litertlm` on a computer (from the
+   `litert-community/gemma-4-E2B-it-litert-lm` page on Hugging Face), copy it to the phone and
+   use **Import a model file instead**.
+
+**Phone requirements and limits**
+- Google recommends **8 GB RAM** for this model. On 6 GB it may be slow; on 4 GB it may not
+  start. The setup screen warns when the phone has less. The rest of the app is never affected.
+- Speed depends heavily on the phone: on a flagship a reply takes seconds, on a budget phone
+  expect tens of seconds.
+- If the AI fails to start, use **⋮ › Compatibility mode** (CPU only). If the app was closed
+  while the AI was starting (usually low memory), the next visit says so and waits for **Try
+  again** instead of retrying automatically.
+- **⋮ › Delete AI model** frees the 2.6 GB. Records are not affected.
+- Test the assistant on a **real phone**. Browser emulators (such as Appetize) and most PC
+  emulators can't run a model of this size.
 
 ## Build and run
 
@@ -92,9 +139,13 @@ self-built debug APK.
 
 **Remove sample data:** *Settings › Apps › Clinic Notebook (Test) › Storage › Clear storage.*
 
-## Privacy and security in Phase 1
+## Privacy and security
 
-- No `INTERNET` or any other permission. Records cannot leave the phone through the app.
+- `INTERNET` is used for one thing: Android's download manager fetching the AI model file from
+  Hugging Face. The app has no server and sends no records, prompts or audio anywhere; the AI
+  runs on the phone.
+- `RECORD_AUDIO` is requested only when you first tap the mic. Recordings stay in memory and
+  are discarded after transcription.
 - Android cloud backup and device-to-device transfer are disabled
   (`allowBackup="false"` plus `data_extraction_rules.xml`). **Consequence:** data is not
   carried over to a new phone until encrypted backup/restore arrives in Phase 2.
@@ -122,11 +173,13 @@ ClinicNotebook/
 
 ## Dependencies
 
-All are AndroidX or Kotlin. There are no third-party libraries and no DI framework.
+All are AndroidX, Kotlin or Google AI Edge. There is no DI framework.
 
 | | Version |
 |---|---|
 | Android Gradle Plugin / Gradle | 8.13.2 / 8.14.3 |
+| LiteRT-LM (on-device AI runtime, Google) | 0.16.1, the newest release documented to build with Kotlin 2.2 |
+| AI model (downloaded at run time, not bundled) | Gemma 4 E2B, pinned to Hugging Face commit `6e5c4f1e` (2,588,147,712 bytes) |
 | Kotlin / KSP | 2.2.21 / 2.2.21-2.0.5 |
 | Compose BOM / Material 3 | 2025.08.00 |
 | Room | 2.7.2 |
@@ -140,9 +193,11 @@ All are AndroidX or Kotlin. There are no third-party libraries and no DI framewo
 | `SearchQueryBuilderTest` (unit) | Word splitting, wildcard escaping, bind-argument order and count, date-range swap, limits, no SQL injection |
 | `ValidatorsTest` (unit) | Required name, age range, future dates, empty consultations, medicine rows |
 | `DomainRulesTest` (unit) | Patient ID format (locale-safe), age progression, date ranges, enum fallback, date-picker conversion, sample data validity |
+| `AssistantParsingTest` (unit) | JSON parsing from model output, action parsing (ages, genders, outcomes, dates never in the future, medicines), prompt/schema validity, pinned model URL, WAV header |
+| `AssistantCoordinatorTest` (unit) | Full assistant flows with a scripted fake model: patient and consultation cards, nothing saved before **Save**, missing names asked for, ambiguous and unknown patients, record answers with sources, model failures, "Edit in form" |
 | `ClinicDatabaseTest` (device) | ID generation and no reuse, edit, cascade delete, prescription order and replacement, history order and date filter, search across medicines, names and symptoms, wildcard literals, counts, sample seeder |
 | `MigrationTest` (device) | The exported v1 schema opens with the current Room database |
-| `AppNavigationTest` (device) | App launches; each bottom-bar screen opens |
+| `AppNavigationTest` (device) | App launches; each bottom-bar screen opens, including Assistant |
 
 ## Known limitations
 
@@ -153,9 +208,18 @@ All are AndroidX or Kotlin. There are no third-party libraries and no DI framewo
 - Search uses `LIKE` matching: case-insensitive for English letters, and finds words anywhere
   in the text. There is no spelling tolerance or ranking (planned for Phase 3).
 - No release signing configuration. Release builds need your own keystore.
+- AI: once started, the model stays in memory (1.5–2.5 GB) while the app is open, so Android may
+  close the app sooner when you switch to other apps. Unsaved forms are restored either way.
+- AI: speed, answer quality and Bengali speech recognition are untested on real phones.
+  Constrained JSON output is used when the runtime supports it; otherwise the app falls back to
+  plain prompting with a lenient parser.
+- AI: LiteRT-LM doesn't document its minimum Android version. The app keeps Android 10 as its
+  minimum; if the AI can't start on an older phone, the assistant says so.
 
 ## Roadmap
 
+- **Next**: guardrails for the assistant (review rules, audit of AI-created records), then the
+  security work below before real patient data.
 - **Phase 2**: PDF/CSV reports, attachments, encrypted database, PIN/biometric lock,
   encrypted backup and restore.
 - **Phase 3**: knowledge base of past cases, similar-case retrieval from symptoms and

@@ -12,6 +12,9 @@ navigation = "2.9.5"
 composeBom = "2025.08.00"
 materialIconsCore = "1.7.8"
 room = "2.7.2"
+# On-device LLM runtime. 0.16.1 is the newest release documented to build with Kotlin 2.2
+# (0.17+ need Kotlin 2.3). Upgrade together with Kotlin.
+litertlm = "0.16.1"
 
 # Testing
 junit = "4.13.2"
@@ -38,6 +41,8 @@ androidx-room-runtime = { group = "androidx.room", name = "room-runtime", versio
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 androidx-room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
+
+litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }

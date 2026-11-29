@@ -8,6 +8,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.clinicnotebook.ui.assistant.AssistantScreen
 import com.clinicnotebook.ui.consultation.ConsultationDetailScreen
 import com.clinicnotebook.ui.consultation.ConsultationEditScreen
 import com.clinicnotebook.ui.dashboard.DashboardScreen
@@ -36,23 +37,37 @@ fun ClinicNavHost(navController: NavHostController, modifier: Modifier = Modifie
         val openConsultation: (Long) -> Unit = { id -> navController.navigate(Routes.consultationDetail(id)) }
         val openPatient: (Long) -> Unit = { id -> navController.navigate(Routes.patientDetail(id)) }
         val goBack: () -> Unit = { navController.navigateUp() }
+        val draftKeyArg = navArgument(Routes.ARG_DRAFT_KEY) {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+        }
 
         composable(Routes.DASHBOARD) {
             DashboardScreen(
                 onNewConsultation = { navController.navigate(Routes.newConsultation()) },
-                onNewPatient = { navController.navigate(Routes.PATIENT_NEW) },
+                onNewPatient = { navController.navigate(Routes.newPatient()) },
                 onOpenConsultation = openConsultation,
                 onOpenHistory = { navController.navigateToTopLevel(Routes.HISTORY) },
                 onOpenSearch = { navController.navigateToTopLevel(Routes.SEARCH) },
+                onOpenAssistant = { navController.navigateToTopLevel(Routes.ASSISTANT) },
             )
         }
         composable(Routes.PATIENTS) {
             PatientListScreen(
-                onAddPatient = { navController.navigate(Routes.PATIENT_NEW) },
+                onAddPatient = { navController.navigate(Routes.newPatient()) },
                 onOpenPatient = openPatient,
             )
         }
-        composable(Routes.PATIENT_NEW) {
+        composable(Routes.ASSISTANT) {
+            AssistantScreen(
+                onOpenPatient = openPatient,
+                onOpenConsultation = openConsultation,
+                onEditPatientDraft = { key -> navController.navigate(Routes.newPatientFromDraft(key)) },
+                onEditConsultationDraft = { key -> navController.navigate(Routes.newConsultationFromDraft(key)) },
+            )
+        }
+        composable(Routes.PATIENT_NEW, arguments = listOf(draftKeyArg)) {
             PatientEditScreen(
                 onBack = goBack,
                 onSaved = { id ->
@@ -99,6 +114,7 @@ fun ClinicNavHost(navController: NavHostController, modifier: Modifier = Modifie
                     type = NavType.LongType
                     defaultValue = -1L
                 },
+                draftKeyArg,
             ),
         ) {
             ConsultationEditScreen(

@@ -6,7 +6,9 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.clinicnotebook.ClinicNotebookApplication
+import com.clinicnotebook.ai.DeviceInfo
 import com.clinicnotebook.di.AppContainer
+import com.clinicnotebook.ui.assistant.AssistantViewModel
 import com.clinicnotebook.ui.consultation.ConsultationDetailViewModel
 import com.clinicnotebook.ui.consultation.ConsultationEditViewModel
 import com.clinicnotebook.ui.dashboard.DashboardViewModel
@@ -34,12 +36,15 @@ object AppViewModelProvider {
                 container().consultationRepository,
             )
         }
-        initializer { PatientEditViewModel(createSavedStateHandle(), container().patientRepository) }
+        initializer {
+            PatientEditViewModel(createSavedStateHandle(), container().patientRepository, container().draftStore)
+        }
         initializer {
             ConsultationEditViewModel(
                 createSavedStateHandle(),
                 container().patientRepository,
                 container().consultationRepository,
+                container().draftStore,
             )
         }
         initializer { ConsultationDetailViewModel(createSavedStateHandle(), container().consultationRepository) }
@@ -51,8 +56,22 @@ object AppViewModelProvider {
             )
         }
         initializer { SearchViewModel(container().patientRepository, container().consultationRepository) }
+        initializer {
+            val deps = container()
+            AssistantViewModel(
+                patients = deps.patientRepository,
+                consultations = deps.consultationRepository,
+                modelManager = deps.modelManager,
+                aiEngine = deps.aiEngine,
+                draftStore = deps.draftStore,
+                appScope = deps.appScope,
+                ramGb = DeviceInfo.advertisedRamGb(application()),
+            )
+        }
     }
 }
 
-private fun CreationExtras.container(): AppContainer =
-    (this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as ClinicNotebookApplication).container
+private fun CreationExtras.application(): ClinicNotebookApplication =
+    this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as ClinicNotebookApplication
+
+private fun CreationExtras.container(): AppContainer = application().container

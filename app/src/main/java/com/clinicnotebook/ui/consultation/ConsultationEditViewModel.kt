@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.clinicnotebook.ai.assistant.DraftStore
+import com.clinicnotebook.ai.assistant.FormDraft
 import com.clinicnotebook.data.db.entity.ConsultationWithDetails
 import com.clinicnotebook.data.db.entity.PatientEntity
 import com.clinicnotebook.data.db.entity.PatientListItem
@@ -77,6 +79,7 @@ class ConsultationEditViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val patients: PatientRepository,
     private val consultations: ConsultationRepository,
+    draftStore: DraftStore? = null,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
@@ -86,13 +89,25 @@ class ConsultationEditViewModel(
 
     private val restoredForm: ConsultationFormState? = savedStateHandle.get<ConsultationFormState>(KEY_FORM)
 
-    var form by mutableStateOf(restoredForm ?: blankForm())
+    /** Draft handed over by the AI assistant ("Edit in form"), used once. */
+    private val assistantDraft: ConsultationFormState? = if (restoredForm == null && consultationId == null) {
+        savedStateHandle.get<String>(Routes.ARG_DRAFT_KEY)
+            ?.let { draftStore?.take(it) as? FormDraft.Consultation }
+            ?.let { it.toFormState() }
+    } else {
+        null
+    }
+
+    var form by mutableStateOf(restoredForm ?: assistantDraft ?: blankForm())
         private set
 
+    // An assistant draft compares against a blank form, so leaving it unsaved asks for confirmation.
     private var initialForm: ConsultationFormState =
-        savedStateHandle.get<ConsultationFormState>(KEY_INITIAL) ?: form
+        savedStateHandle.get<ConsultationFormState>(KEY_INITIAL) ?: if (assistantDraft != null) blankForm() else form
 
-    var loading by mutableStateOf(restoredForm == null && (consultationId != null || presetPatientId != null))
+    var loading by mutableStateOf(
+        restoredForm == null && assistantDraft == null && (consultationId != null || presetPatientId != null),
+    )
         private set
     var notFound by mutableStateOf(false)
         private set
@@ -128,7 +143,11 @@ class ConsultationEditViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
-        if (restoredForm == null) {
+        assistantDraft?.let { draft ->
+            setInitial(initialForm) // persist the blank baseline so "unsaved changes" survives process death
+            update { draft }
+        }
+        if (restoredForm == null && assistantDraft == null) {
             val editId = consultationId
             val patientId = presetPatientId
             when {
@@ -220,6 +239,35 @@ class ConsultationEditViewModel(
 
     fun saveHandled() {
         saveResult = null
+    }
+
+    private fun FormDraft.Consultation.toFormState(): ConsultationFormState {
+        val rows = draft.medicines.mapIndexed { index, m ->
+            MedicineRowState(
+                key = index.toLong(),
+                name = m.name,
+                potency = m.potency,
+                dosage = m.dosage,
+                frequency = m.frequency,
+                duration = m.duration,
+            )
+        }.ifEmpty { listOf(MedicineRowState(key = 0)) }
+        return ConsultationFormState(
+            patientId = draft.patientId,
+            patientLabel = patientLabel,
+            dateEpochDay = draft.date.toEpochDay(),
+            symptoms = draft.symptoms,
+            observations = draft.observations,
+            diagnosis = draft.diagnosis,
+            testResults = draft.testResults,
+            advice = draft.advice,
+            followUp = draft.followUp,
+            outcome = draft.outcome,
+            outcomeNotes = draft.outcomeNotes,
+            notes = draft.notes,
+            medicines = rows,
+            nextMedicineKey = rows.size.toLong(),
+        )
     }
 
     private fun blankForm(): ConsultationFormState = ConsultationFormState(

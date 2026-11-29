@@ -25,6 +25,9 @@ class AppNavigationTest {
         composeRule.onNodeWithTag("nav_patients").performClick()
         composeRule.onNodeWithTag("screen_patients").assertExists()
 
+        composeRule.onNodeWithTag("nav_assistant").performClick()
+        composeRule.onNodeWithTag("screen_assistant").assertExists()
+
         composeRule.onNodeWithTag("nav_history").performClick()
         composeRule.onNodeWithTag("screen_history").assertExists()
 

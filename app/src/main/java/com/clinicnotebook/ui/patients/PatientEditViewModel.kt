@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.clinicnotebook.ai.assistant.DraftStore
+import com.clinicnotebook.ai.assistant.FormDraft
 import com.clinicnotebook.data.repository.PatientRepository
 import com.clinicnotebook.domain.model.Ages
 import com.clinicnotebook.domain.model.Gender
@@ -35,6 +37,7 @@ data class PatientFormState(
 class PatientEditViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val patients: PatientRepository,
+    draftStore: DraftStore? = null,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
@@ -43,7 +46,17 @@ class PatientEditViewModel(
 
     private val restoredForm: PatientFormState? = savedStateHandle.get<PatientFormState>(KEY_FORM)
 
-    var form by mutableStateOf(restoredForm ?: PatientFormState())
+    /** Draft handed over by the AI assistant ("Edit in form"), used once. */
+    private val assistantDraft: PatientFormState? = if (restoredForm == null && patientId == null) {
+        savedStateHandle.get<String>(Routes.ARG_DRAFT_KEY)
+            ?.let { draftStore?.take(it) as? FormDraft.Patient }
+            ?.input
+            ?.let { PatientFormState(it.name, it.ageYears?.toString() ?: "", it.gender, it.medicalHistory) }
+    } else {
+        null
+    }
+
+    var form by mutableStateOf(restoredForm ?: assistantDraft ?: PatientFormState())
         private set
 
     private var initialForm: PatientFormState = savedStateHandle.get<PatientFormState>(KEY_INITIAL) ?: PatientFormState()
@@ -65,6 +78,8 @@ class PatientEditViewModel(
     val isDirty: Boolean get() = form != initialForm
 
     init {
+        // Keep an assistant draft across process death; it stays "dirty" until saved.
+        assistantDraft?.let { draft -> updateForm { draft } }
         val id = patientId
         if (id != null && restoredForm == null) {
             viewModelScope.launch {
